@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Frame.</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Frame.">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@700&family=DM+Sans:wght@400;500;600&display=swap');
+
+  :root {
+    --bg: #000;
+    --card-bg: #1a1a1a;
+    --accent: #c8ff00;
+    --text: #111;
+    --muted: #888;
+    --radius: 14px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    font-family: 'DM Sans', sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+
+  header {
+    padding: 14px 16px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+    border-bottom: 1px solid #222;
+    height: 56px;
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 20px;
+    color: #fff;
+    letter-spacing: -1px;
+  }
+  .logo span { color: var(--accent); }
+
+  .add-group-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: 50px;
+    padding: 7px 13px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: #111;
+    transition: transform 0.15s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  .add-group-btn:active { transform: scale(0.95); }
+
+  .header-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .header-btn {
+    background: #222;
+    border: 1px solid #444;
+    border-radius: 50px;
+    padding: 7px 11px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 600;
+    font-size: 11px;
+    cursor: pointer;
+    color: #ccc;
+    transition: transform 0.15s, background 0.15s;
+    white-space: nowrap;
+  }
+  .header-btn:active { transform: scale(0.95); background: #333; }
+
+  .section-label { display: none; }
+
+  #groups-container {
+    position: fixed;
+    top: 56px;
+    left: 0; right: 0; bottom: 0;
+    overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  #groups-container::-webkit-scrollbar { display: none; }
+
+  .group {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    height: calc(100vh - 56px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px 12px;
+    box-sizing: border-box;
+    animation: fadeUp 0.35s ease both;
+  }
+
+  /* No divider needed in snap mode */
+  .group + .group {
+    border-top: none;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Title row */
+  .group-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .group-title {
+    flex: 1;
+    font-size: 30px;
+    font-weight: 700;
+    color: #111;
+    background: #fff;
+    outline: none;
+    border: none;
+    caret-color: #111;
+    cursor: text;
+    word-break: break-word;
+    line-height: 1.3;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    text-align: center;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+  .group-title:empty::before {
+    content: attr(data-placeholder);
+    color: #aaa;
+    font-weight: 500;
+    pointer-events: none;
+  }
+
+  .title-line {
+    flex: 1;
+    height: 2px;
+    background: #e0e0dc;
+    border-radius: 2px;
+    transition: background 0.2s;
+  }
+  .group-title-row:has(.group-title:focus) .title-line { background: var(--accent); }
+
+  .delete-group-btn {
+    display: none; /* hidden — replaced by overlay X */
+  }
+
+  /* Floating X overlay on each group */
+  .group {
+    position: relative;
+  }
+
+  .group-delete-overlay {
+    position: absolute;
+    top: 12px;
+    right: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.08);
+    border: none;
+    color: rgba(255,255,255,0.25);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    transition: color 0.2s, background 0.2s;
+  }
+  .group-delete-overlay:active { color: #f55; background: rgba(200,0,0,0.25); }
+
+  /* Video pair grid */
+  .video-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  /* Empty slot */
+  .slot-empty {
+    background: #1a1a1a;
+    border-radius: var(--radius);
+    aspect-ratio: 9/16;
+    max-height: 55vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    border: 2px dashed #444;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .slot-empty:active { background: #222; border-color: #666; }
+
+  .plus-icon {
+    width: 40px;
+    height: 40px;
+    background: #333;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+    font-size: 24px;
+    color: #aaa;
+  }
+  .slot-label { font-size: 11px; color: #555; font-weight: 500; }
+
+  .file-input { display: none; }
+
+  /* Card */
+  .card {
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.14);
+    border: 3px solid transparent;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .card.correct {
+    border-color: #39ff14;
+    box-shadow: 0 0 0 2px #39ff14, 0 0 18px 4px rgba(57,255,20,0.45);
+  }
+
+  .card.wrong {
+    border-color: #ff2020;
+    box-shadow: 0 0 0 2px #ff2020, 0 0 18px 4px rgba(255,32,32,0.45);
+  }
+
+  /* Sound indicator */
+  .sound-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    font-size: 16px;
+    z-index: 5;
+    pointer-events: none;
+    display: none;
+  }
+
+  .video-wrap {
+    position: relative;
+    aspect-ratio: 9/16;
+    background: #000;
+    overflow: hidden;
+    max-height: 55vh;
+    transition: filter 0.3s ease;
+  }
+  .video-wrap video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+
+  .remove-btn {
+    position: absolute;
+    top: 7px; right: 7px;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.55);
+    border: none;
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 6;
+    transition: background 0.2s;
+  }
+  .remove-btn:active { background: rgba(200,0,0,0.7); }
+
+  /* White cover for side slots in abc mode */
+  .video-cover {
+    position: absolute;
+    inset: 0;
+    background: #2a2a2a;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    cursor: pointer;
+    border-radius: var(--radius);
+    transition: opacity 0.2s;
+  }
+  .video-cover:active { opacity: 0.8; }
+
+  .card-text-wrap {
+    background: #fff;
+    padding: 8px 8px 10px;
+    min-height: 42px;
+    border-top: 2px solid transparent;
+    border: 2px solid #111;
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    transition: border-color 0.15s;
+  }
+  .card-text-wrap:has(.card-text:focus) { border-top-color: var(--accent); }
+
+  /* Left slot = red background, right slot = green background */
+  .card[data-role="left"] .card-text-wrap  { background: rgba(255,32,32,0.15); border-color: #ff2020; }
+  .card[data-role="right"] .card-text-wrap { background: rgba(57,255,20,0.12); border-color: #39ff14; }
+
+  .card-text {
+    font-size: 12px;
+    color: #444;
+    line-height: 1.55;
+    outline: none;
+    width: 100%;
+    word-break: break-word;
+    caret-color: var(--text);
+    cursor: text;
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
+    white-space: normal;
+  }
+  .card-text:empty::before {
+    content: attr(data-placeholder);
+    color: #bbb;
+    pointer-events: none;
+  }
+  .card-text mark {
+    background: #111;
+    color: #111;
+    border-radius: 3px;
+    padding: 0 2px;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  /* Revealed state - white text visible, background stays black */
+  body.reveal-mode .card-text mark {
+    background: #111;
+    color: #fff;
+  }
+
+  /* Eye floating button */
+  .eye-btn {
+    position: fixed;
+    bottom: 28px;
+    right: 20px;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #fff;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    z-index: 200;
+    transition: transform 0.15s, background 0.2s;
+  }
+  .eye-btn:active { transform: scale(0.92); }
+  .eye-btn.active { background: #111; border: 2px solid #fff; }
+
+  /* ── MODE SELECTOR ── */
+  .mode-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 300;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .mode-overlay.open { display: flex; }
+
+  .mode-sheet {
+    background: #111;
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding: 24px 16px 40px;
+    animation: slideUp 0.28s ease;
+  }
+
+  .mode-sheet-title {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #555;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .mode-options {
+    display: flex;
+    gap: 12px;
+  }
+
+  .mode-option {
+    flex: 1;
+    background: #1a1a1a;
+    border: 2px solid #333;
+    border-radius: 14px;
+    padding: 18px 10px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .mode-option:active { background: #222; border-color: var(--accent); }
+
+  .mode-preview {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 48px;
+  }
+
+  .mode-preview .vbar {
+    background: #444;
+    border-radius: 4px;
+    width: 22px;
+  }
+  .mode-preview .vbar.center { height: 48px; background: var(--accent); }
+  .mode-preview .vbar.side   { height: 36px; background: #666; }
+  .mode-preview .vbar.pair   { height: 44px; background: #666; }
+
+  .mode-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1px;
+  }
+  .mode-desc {
+    font-size: 10px;
+    color: #666;
+    text-align: center;
+    line-height: 1.4;
+  }
+
+  /* ── TRIO LAYOUT ── */
+  .video-trio {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .trio-center {
+    flex: 1.15;
+  }
+
+  .trio-side {
+    flex: 1;
+    margin-top: 32px;
+  }
+
+  /* Bottom bar */
+  .bottom-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    padding: 10px 16px 14px;
+    background: var(--bg);
+    border-top: 1px solid #ddd;
+    display: flex;
+    justify-content: center;
+  }
+
+  .all-texts-btn {
+    background: #111;
+    color: #fff;
+    border: 2px solid var(--accent);
+    border-radius: 50px;
+    padding: 11px 24px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    transition: transform 0.15s;
+  }
+  .all-texts-btn:active { transform: scale(0.97); }
+
+  /* Modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 200;
+    align-items: flex-end;
+  }
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: #fff;
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 16px 40px;
+    max-height: 72vh;
+    overflow-y: auto;
+    animation: slideUp 0.28s ease;
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(40px); opacity: 0; }
+    to   { transform: translateY(0); opacity: 1; }
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .modal-title { font-size: 16px; font-weight: 700; color: var(--text); }
+  .modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: #888; }
+
+  .modal-group { margin-bottom: 18px; }
+  .modal-group-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #888;
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #eee;
+  }
+  .text-item { padding: 8px 0; border-bottom: 1px solid #f5f5f5; font-size: 13px; color: #333; line-height: 1.5; }
+  .text-item:last-child { border-bottom: none; }
+  .text-item .label { font-size: 10px; font-weight: 600; color: #bbb; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 3px; }
+  .empty-msg { text-align: center; color: #bbb; padding: 32px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Frame<span>.</span></div>
+  <div class="header-btns">
+    <button class="header-btn" onclick="exportData()">⬆ Exportar</button>
+    <button class="header-btn" onclick="document.getElementById('importInput').click()">⬇ Importar</button>
+    <button class="add-group-btn" id="addGroupBtn" onclick="openModeSelector()">
+      <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="#111" stroke-width="2.2" stroke-linecap="round"/></svg>
+      Novo grupo
+    </button>
+  </div>
+</header>
+
+<div class="section-label">Sua Galeria</div>
+<div style="text-align:center;color:#444;font-size:11px;letter-spacing:1px;padding:4px 0 8px;font-family:'DM Sans',sans-serif;" id="navCounter"></div>
+<div id="groups-container"></div>
+
+<input type="file" class="file-input" id="fileInput" accept="video/*,image/*">
+<input type="file" class="file-input" id="importInput" accept=".json">
+
+<button class="eye-btn" id="eyeBtn" onclick="toggleReveal()">👁️</button>
+
+<!-- Mode selector -->
+<div class="mode-overlay" id="modeOverlay" onclick="closeModeSelector(event)">
+  <div class="mode-sheet">
+    <div class="mode-sheet-title">Escolha o modo</div>
+    <div class="mode-options">
+
+      <div class="mode-option" onclick="addGroup(false,'ab')">
+        <div class="mode-preview">
+          <div class="vbar pair"></div>
+          <div class="vbar pair"></div>
+        </div>
+        <div class="mode-label">A + B</div>
+        <div class="mode-desc">Dois vídeos lado a lado</div>
+      </div>
+
+      <div class="mode-option" onclick="addGroup(false,'abc')">
+        <div class="mode-preview">
+          <div class="vbar side"></div>
+          <div class="vbar center"></div>
+          <div class="vbar side"></div>
+        </div>
+        <div class="mode-label">A + B + C</div>
+        <div class="mode-desc">Vídeo central de referência + par certo/errado</div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+<script>
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let groups = [];           // metadata only (no videoUrl, no blobs)
+let currentGroupIndex = 0;
+let pendingSlotId = null;
+let activeBlobUrls = [];   // { url, video } — track active blobs
+
+// ═══════════════════════════════════════════════════════
+// INDEXEDDB — stores ArrayBuffer per slot (not base64)
+// ═══════════════════════════════════════════════════════
+const DB_NAME  = 'frameApp2';
+const DB_META  = 'meta';
+const DB_VIDEO = 'videos';
+let _db = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (_db) return resolve(_db);
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(DB_META))  db.createObjectStore(DB_META);
+      if (!db.objectStoreNames.contains(DB_VIDEO)) db.createObjectStore(DB_VIDEO);
+    };
+    req.onsuccess = e => { _db = e.target.result; resolve(_db); };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbPut(store, key, value) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).put(value, key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+async function dbGet(store, key) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+async function dbDelete(store, key) {
+  const db = await openDB();
+  return new Promise((res) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).delete(key);
+    tx.oncomplete = () => res();
+  });
+}
+
+// Save video as ArrayBuffer — much faster than base64
+async function saveVideoToDB(slotId, file) {
+  const buf = await file.arrayBuffer();
+  await dbPut(DB_VIDEO, slotId, { buffer: buf, type: file.type });
+}
+
+async function getVideoBlob(slotId) {
+  const data = await dbGet(DB_VIDEO, slotId);
+  if (!data) return null;
+  return new Blob([data.buffer], { type: data.type });
+}
+
+// ═══════════════════════════════════════════════════════
+// METADATA — localStorage for groups (fast, no async)
+// ═══════════════════════════════════════════════════════
+function saveMeta() {
+  const meta = groups.map(g => ({
+    id: g.id, title: g.title, mode: g.mode,
+    slots: g.slots.map(s => ({
+      id: s.id, text: s.text, mark: s.mark,
+      hasVideo: s.hasVideo || false, role: s.role || null,
+      fileType: s.fileType || null
+    }))
+  }));
+  localStorage.setItem('frame_meta', JSON.stringify(meta));
+}
+
+function loadMeta() {
+  try {
+    const raw = localStorage.getItem('frame_meta');
+    if (!raw) return false;
+    const meta = JSON.parse(raw);
+    if (!meta || !meta.length) return false;
+    groups = meta.map(g => ({
+      id: g.id, title: g.title || '', mode: g.mode || 'ab',
+      slots: g.slots.map(s => ({
+        id: s.id, text: s.text || '', mark: s.mark || null,
+        hasVideo: s.hasVideo || false, role: s.role || null,
+        fileType: s.fileType || null,
+        videoUrl: null
+      }))
+    }));
+    return true;
+  } catch(e) { return false; }
+}
+
+// ═══════════════════════════════════════════════════════
+// BLOB MANAGEMENT — THE CRITICAL PART (from README)
+// ═══════════════════════════════════════════════════════
+function revokeAllBlobs() {
+  activeBlobUrls.forEach(({ url, video }) => {
+    video.pause();
+    video.removeAttribute('src');
+    video.load(); // CRITICAL: forces Android to release hardware decoder
+    URL.revokeObjectURL(url);
+  });
+  activeBlobUrls = [];
+}
+
+function trackBlob(url, video) {
+  activeBlobUrls.push({ url, video });
+}
+
+// ═══════════════════════════════════════════════════════
+// STAGE — single group in DOM at a time
+// ═══════════════════════════════════════════════════════
+async function renderGroup(index) {
+  if (index < 0 || index >= groups.length) return;
+
+  // 1. Release all previous blobs and decoders
+  revokeAllBlobs();
+
+  // 2. Destroy previous DOM
+  const container = document.getElementById('groups-container');
+  container.innerHTML = '';
+
+  const g = groups[index];
+  currentGroupIndex = index;
+
+  // Update nav counter
+  updateNavCounter();
+
+  // 3. Build fresh group element
+  const groupEl = buildGroupEl(g);
+  container.appendChild(groupEl);
+
+  // 4. Load media blobs fresh from IndexedDB
+  for (const slot of g.slots) {
+    if (!slot.hasVideo) continue;
+    const isImage = slot.fileType && slot.fileType.startsWith('image/');
+    try {
+      const blob = await getVideoBlob(slot.id);
+      if (!blob) continue;
+      const url = URL.createObjectURL(blob);
+      slot.videoUrl = url;
+
+      if (isImage) {
+        const imgEl = groupEl.querySelector(`.card[data-sid="${slot.id}"] img.slot-media`);
+        if (imgEl) { trackBlob(url, imgEl); imgEl.src = url; }
+      } else {
+        const videoEl = groupEl.querySelector(`[data-slot-id="${slot.id}"] video, .card[data-sid="${slot.id}"] video`);
+        if (!videoEl) continue;
+        trackBlob(url, videoEl);
+        videoEl.src = url;
+        videoEl.load();
+        const isCovered = g.mode === 'abc' && slot.role !== 'center';
+        if (!isCovered) safePlay(videoEl);
+      }
+    } catch(e) {}
+  }
+}
+
+function safePlay(video) {
+  if (!video || !video.src) return;
+  video.play().catch(() => {});
+}
+
+function updateNavCounter() {
+  const el = document.getElementById('navCounter');
+  if (el) el.textContent = (currentGroupIndex + 1) + ' / ' + groups.length;
+}
+
+// ═══════════════════════════════════════════════════════
+// SCROLL NAVIGATION
+// ═══════════════════════════════════════════════════════
+let _scrollLock = false;
+
+function setupScroll() {
+  const container = document.getElementById('groups-container');
+  let startY = 0;
+
+  container.addEventListener('touchstart', e => {
+    startY = e.touches[0].clientY;
+  }, { passive: true });
+
+  container.addEventListener('touchend', e => {
+    if (_scrollLock) return;
+    const dy = startY - e.changedTouches[0].clientY;
+    if (Math.abs(dy) < 40) return; // too small
+    _scrollLock = true;
+    if (dy > 0 && currentGroupIndex < groups.length - 1) {
+      renderGroup(currentGroupIndex + 1);
+    } else if (dy < 0 && currentGroupIndex > 0) {
+      renderGroup(currentGroupIndex - 1);
+    }
+    setTimeout(() => { _scrollLock = false; }, 400);
+  }, { passive: true });
+}
+
+// ═══════════════════════════════════════════════════════
+// BUILD GROUP DOM
+// ═══════════════════════════════════════════════════════
+function buildGroupEl(g) {
+  const groupEl = document.createElement('div');
+  groupEl.className = 'group';
+  groupEl.dataset.gid = g.id;
+
+  // Delete overlay
+  const delOverlay = document.createElement('button');
+  delOverlay.className = 'group-delete-overlay';
+  delOverlay.innerHTML = '✕';
+  delOverlay.addEventListener('click', () => deleteGroup(g.id));
+  groupEl.appendChild(delOverlay);
+
+  if (g.mode === 'abc') {
+    const trio = document.createElement('div');
+    trio.className = 'video-trio';
+
+    const center = g.slots.find(s => s.role === 'center');
+    const left   = g.slots.find(s => s.role === 'left');
+    const right  = g.slots.find(s => s.role === 'right');
+
+    const leftWrap = document.createElement('div');
+    leftWrap.className = 'trio-side';
+    leftWrap.appendChild(buildSlotEl(g, left));
+
+    const centerWrap = document.createElement('div');
+    centerWrap.className = 'trio-center';
+    centerWrap.appendChild(buildSlotEl(g, center));
+
+    const rightWrap = document.createElement('div');
+    rightWrap.className = 'trio-side';
+    rightWrap.appendChild(buildSlotEl(g, right));
+
+    trio.appendChild(leftWrap);
+    trio.appendChild(centerWrap);
+    trio.appendChild(rightWrap);
+    groupEl.appendChild(trio);
+  } else {
+    // Title row
+    const titleRow = document.createElement('div');
+    titleRow.className = 'group-title-row';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'group-title';
+    titleEl.contentEditable = 'true';
+    titleEl.spellcheck = false;
+    titleEl.dataset.placeholder = 'TÍTULO';
+    if (g.title) titleEl.innerText = g.title;
+    titleEl.addEventListener('input', () => { g.title = titleEl.innerText; saveMeta(); });
+    const delBtn = document.createElement('button');
+    delBtn.className = 'delete-group-btn';
+    delBtn.innerHTML = '✕';
+    delBtn.addEventListener('click', () => deleteGroup(g.id));
+    titleRow.appendChild(titleEl);
+    titleRow.appendChild(delBtn);
+    groupEl.appendChild(titleRow);
+
+    const pair = document.createElement('div');
+    pair.className = 'video-pair';
+    g.slots.forEach(slot => pair.appendChild(buildSlotEl(g, slot)));
+    groupEl.appendChild(pair);
+  }
+
+  return groupEl;
+}
+
+// ═══════════════════════════════════════════════════════
+// BUILD SLOT DOM
+// ═══════════════════════════════════════════════════════
+function buildSlotEl(g, slot) {
+  if (!slot.hasVideo) {
+    const empty = document.createElement('div');
+    empty.className = 'slot-empty';
+    empty.dataset.slotId = slot.id;
+    empty.innerHTML = `<div class="plus-icon">+</div><span class="slot-label">Adicionar vídeo</span>`;
+    empty.addEventListener('click', () => {
+      pendingSlotId = slot.id;
+      document.getElementById('fileInput').click();
+    });
+    return empty;
+  }
+
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.dataset.sid = slot.id;
+  if (slot.role) card.dataset.role = slot.role;
+
+  // Neon for abc sides
+  if (g.mode === 'abc' && slot.role === 'left')  card.classList.add('wrong');
+  if (g.mode === 'abc' && slot.role === 'right') card.classList.add('correct');
+  // Neon for ab mode
+  if (g.mode !== 'abc') {
+    if (slot.mark === 'correct') card.classList.add('correct');
+    if (slot.mark === 'wrong')   card.classList.add('wrong');
+  }
+
+  const isSideCovered = (g.mode === 'abc' && slot.role !== 'center');
+  const isImage = slot.fileType && slot.fileType.startsWith('image/');
+
+  const mediaHtml = isImage
+    ? `<img class="slot-media" style="width:100%;height:100%;object-fit:cover;display:block;" />`
+    : `<video muted loop playsinline webkit-playsinline></video>`;
+
+  card.innerHTML = `
+    <div class="video-wrap">
+      ${mediaHtml}
+      ${isSideCovered ? '<div class="video-cover">👁️</div>' : ''}
+      ${!isImage ? '<div class="sound-indicator">🔉</div>' : ''}
+      <button class="remove-btn">✕</button>
+    </div>
+    <div class="card-text-wrap" ${isSideCovered ? 'style="display:none"' : ''}>
+      <div class="card-text" contenteditable="true" spellcheck="false" data-placeholder="">${slot.text || ''}</div>
+    </div>
+  `;
+
+  // NOTE: src is set later in renderGroup after blob is created
+
+  const video = isImage ? null : card.querySelector('video');
+
+  // ── SIDE COVER LOGIC ──
+  if (isSideCovered) {
+    if (video) { video.loop = false; video.muted = true; }
+
+    const cover = card.querySelector('.video-cover');
+    const textWrap = card.querySelector('.card-text-wrap');
+
+    const recover = () => {
+      const textEl = card.querySelector('.card-text');
+      if (textEl && document.activeElement === textEl) return;
+      if (video) { video.pause(); video.muted = true; }
+      cover.style.display = '';
+      textWrap.style.display = 'none';
+      const cw = document.querySelector(`.trio-center .video-wrap`);
+      if (cw) cw.style.filter = '';
+      updateSoundIndicators();
+    };
+
+    cover.addEventListener('click', e => {
+      e.stopPropagation();
+      card.closest('.video-trio') && card.closest('.video-trio').querySelectorAll('.video-cover').forEach(oc => {
+        if (oc !== cover && oc.style.display === 'none') {
+          oc.style.display = '';
+          const ov = oc.closest('.video-wrap').querySelector('video');
+          if (ov) { ov.pause(); ov.muted = true; }
+          const oc2 = oc.closest('.card');
+          if (oc2) oc2.querySelector('.card-text-wrap').style.display = 'none';
+        }
+      });
+      cover.style.display = 'none';
+      textWrap.style.display = '';
+      const cw = document.querySelector('.trio-center .video-wrap');
+      if (cw) cw.style.filter = 'brightness(0.3) saturate(0)';
+      document.querySelectorAll('video').forEach(v => { v.muted = true; });
+      if (video) { video.muted = false; video.currentTime = 0; video.play().catch(() => {}); }
+      updateSoundIndicators();
+    });
+
+    if (video) video.addEventListener('ended', recover);
+    card._recover = recover;
+  }
+
+  // ── CLICK / TAP HANDLER ──
+  const videoWrap = card.querySelector('.video-wrap');
+  const videoEl = card.querySelector('video');
+
+  videoWrap.addEventListener('click', e => {
+    if (e.target.classList.contains('remove-btn')) return;
+    if (e.target.classList.contains('video-cover')) return;
+
+    if (isSideCovered) {
+      const cover = card.querySelector('.video-cover');
+      if (cover && cover.style.display === 'none') card._recover && card._recover();
+      return;
+    }
+
+    // Center slot: restart + toggle sound
+    if (slot.role === 'center') {
+      // Block open sides
+      document.querySelectorAll('.video-cover').forEach(cover => {
+        if (cover.style.display === 'none') {
+          cover.style.display = '';
+          const sv = cover.closest('.video-wrap').querySelector('video');
+          if (sv) { sv.pause(); sv.muted = true; }
+          const sc = cover.closest('.card');
+          if (sc) sc.querySelector('.card-text-wrap').style.display = 'none';
+        }
+      });
+      const cw2 = document.querySelector('.trio-center .video-wrap');
+      if (cw2) cw2.style.filter = '';
+      const willUnmute = videoEl.muted;
+      document.querySelectorAll('video').forEach(v => { v.muted = true; });
+      videoEl.muted = !willUnmute;
+      videoEl.currentTime = 0;
+      videoEl.play().catch(() => {});
+      updateSoundIndicators();
+      return;
+    }
+
+    // Normal toggle sound
+    const willUnmute = videoEl.muted;
+    if (willUnmute) document.querySelectorAll('video').forEach(v => { v.muted = true; });
+    videoEl.muted = !willUnmute;
+    updateSoundIndicators();
+  });
+
+  // ── LONG PRESS → cycle colors (ab mode) ──
+  let _pressTimer = null;
+  videoWrap.addEventListener('pointerdown', e => {
+    if (e.target.classList.contains('remove-btn')) return;
+    if (e.target.classList.contains('video-cover')) return;
+    if (slot.role === 'center' || isSideCovered) return;
+    _pressTimer = setTimeout(() => {
+      _pressTimer = null;
+      const cycle = { 'null': 'correct', 'correct': 'wrong', 'wrong': null };
+      slot.mark = cycle[String(slot.mark)];
+      card.classList.remove('correct', 'wrong');
+      if (slot.mark) card.classList.add(slot.mark);
+      saveMeta();
+    }, 500);
+  });
+  const cancelPress = () => { clearTimeout(_pressTimer); _pressTimer = null; };
+  videoWrap.addEventListener('pointerup', cancelPress);
+  videoWrap.addEventListener('pointercancel', cancelPress);
+  videoWrap.addEventListener('pointermove', cancelPress);
+
+  // ── REMOVE ──
+  card.querySelector('.remove-btn').addEventListener('click', async e => {
+    e.stopPropagation();
+    slot.hasVideo = false;
+    slot.videoUrl = null;
+    slot.text = '';
+    slot.mark = null;
+    await dbDelete(DB_VIDEO, slot.id);
+    saveMeta();
+    // Replace card with empty slot in DOM
+    const emptySlot = buildSlotEl(g, slot);
+    card.replaceWith(emptySlot);
+  });
+
+  // ── TEXT EDITING ──
+  const textEl = card.querySelector('.card-text');
+  textEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const br = document.createElement('br');
+      range.insertNode(br);
+      range.setStartAfter(br);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      slot.text = textEl.innerText;
+    }
+  });
+  textEl.addEventListener('input', () => {
+    slot.text = textEl.innerText;
+    applyQuoteHighlight(textEl);
+    saveMeta();
+  });
+  textEl.addEventListener('blur', () => applyQuoteHighlight(textEl));
+  if (slot.text) setTimeout(() => applyQuoteHighlight(textEl), 0);
+
+  return card;
+}
+
+// ═══════════════════════════════════════════════════════
+// ADD / DELETE GROUP
+// ═══════════════════════════════════════════════════════
+function openModeSelector() {
+  document.getElementById('modeOverlay').classList.add('open');
+}
+function closeModeSelector(e) {
+  if (e.target === document.getElementById('modeOverlay'))
+    document.getElementById('modeOverlay').classList.remove('open');
+}
+
+function addGroup(silent, mode) {
+  mode = mode || 'ab';
+  document.getElementById('modeOverlay').classList.remove('open');
+  const gid = uid();
+  const slots = mode === 'abc'
+    ? [
+        { id: uid(), hasVideo: false, videoUrl: null, text: '', mark: null, role: 'center' },
+        { id: uid(), hasVideo: false, videoUrl: null, text: '', mark: null, role: 'left' },
+        { id: uid(), hasVideo: false, videoUrl: null, text: '', mark: null, role: 'right' }
+      ]
+    : [
+        { id: uid(), hasVideo: false, videoUrl: null, text: '', mark: null },
+        { id: uid(), hasVideo: false, videoUrl: null, text: '', mark: null }
+      ];
+  groups.push({ id: gid, title: '', mode, slots });
+  saveMeta();
+  if (!silent) renderGroup(groups.length - 1);
+}
+
+async function deleteGroup(gid) {
+  const idx = groups.findIndex(g => g.id === gid);
+  if (idx === -1) return;
+  // Delete videos from DB
+  for (const s of groups[idx].slots) {
+    if (s.hasVideo) await dbDelete(DB_VIDEO, s.id);
+  }
+  groups.splice(idx, 1);
+  saveMeta();
+  if (groups.length === 0) { addGroup(false); return; }
+  const newIdx = Math.min(idx, groups.length - 1);
+  renderGroup(newIdx);
+}
+
+// ═══════════════════════════════════════════════════════
+// FILE INPUT
+// ═══════════════════════════════════════════════════════
+document.getElementById('fileInput').addEventListener('change', async function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const isVideo = file.type.startsWith('video/');
+  const isImage = file.type.startsWith('image/');
+  if (!isVideo && !isImage) return;
+
+  for (const g of groups) {
+    const slot = g.slots.find(s => s.id === pendingSlotId);
+    if (slot) {
+      await saveVideoToDB(slot.id, file); // works for images too (ArrayBuffer)
+      slot.hasVideo = true;
+      slot.fileType = file.type; // store type
+      saveMeta();
+
+      const groupEl = document.querySelector(`.group[data-gid="${g.id}"]`);
+      if (groupEl) {
+        const emptyEl = groupEl.querySelector(`[data-slot-id="${slot.id}"]`);
+        if (emptyEl) {
+          const newCard = buildSlotEl(g, slot);
+          emptyEl.replaceWith(newCard);
+          const blob = await getVideoBlob(slot.id);
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            slot.videoUrl = url;
+            trackBlob(url, newCard.querySelector('video, img'));
+            if (isVideo) {
+              const videoEl = newCard.querySelector('video');
+              if (videoEl) {
+                videoEl.src = url;
+                videoEl.load();
+                const isCovered = g.mode === 'abc' && slot.role !== 'center';
+                if (!isCovered) safePlay(videoEl);
+              }
+            } else {
+              const imgEl = newCard.querySelector('img.slot-media');
+              if (imgEl) imgEl.src = url;
+            }
+          }
+        }
+      }
+      break;
+    }
+  }
+  pendingSlotId = null;
+  this.value = '';
+});
+
+// ═══════════════════════════════════════════════════════
+// EXPORT / IMPORT (base64 for JSON portability)
+// ═══════════════════════════════════════════════════════
+async function exportData() {
+  const now = new Date();
+  const meses = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+  const suggestedName = `TREINO_DIA_${now.getDate()}_${meses[now.getMonth()]}.json`;
+
+  const exportGroups = await Promise.all(groups.map(async g => ({
+    id: g.id, title: g.title, mode: g.mode,
+    slots: await Promise.all(g.slots.map(async s => {
+      let videoBase64 = null;
+      if (s.hasVideo) {
+        const blob = await getVideoBlob(s.id);
+        if (blob) {
+          videoBase64 = await new Promise(res => {
+            const r = new FileReader();
+            r.onload = () => res(r.result);
+            r.readAsDataURL(blob);
+          });
+        }
+      }
+      return { id: s.id, text: s.text, mark: s.mark, role: s.role || null, fileType: s.fileType || null, videoBase64 };
+    }))
+  })));
+
+  const json = JSON.stringify({ version: 2, groups: exportGroups }, null, 2);
+
+  // Convert to ArrayBuffer BEFORE opening picker — avoids 0-byte bug on Android
+  const jsonBlob = new Blob([json], { type: 'application/json' });
+  const arrayBuffer = await jsonBlob.arrayBuffer();
+
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName,
+        types: [{ description: 'Backup Frame', accept: { 'application/json': ['.json'] } }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(arrayBuffer); // write ArrayBuffer, not Blob
+      await writable.close();
+      return;
+    } catch(e) {
+      if (e.name === 'AbortError') return;
+      // Fall through to download
+    }
+  }
+
+  // Fallback
+  const url = URL.createObjectURL(jsonBlob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = suggestedName;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById('importInput').addEventListener('change', async function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (!data.groups) throw new Error('Invalid');
+
+    // Clear old data
+    for (const g of groups)
+      for (const s of g.slots)
+        if (s.hasVideo) await dbDelete(DB_VIDEO, s.id);
+
+    groups = [];
+
+    for (const g of data.groups) {
+      const slots = [];
+      for (const s of g.slots) {
+        let hasVideo = false;
+        if (s.videoBase64) {
+          const res = await fetch(s.videoBase64);
+          const blob = await res.blob();
+          const buf = await blob.arrayBuffer();
+          await dbPut(DB_VIDEO, s.id, { buffer: buf, type: blob.type });
+          hasVideo = true;
+        }
+        slots.push({ id: s.id, text: s.text || '', mark: s.mark || null, role: s.role || null, fileType: s.fileType || null, hasVideo, videoUrl: null });
+      }
+      groups.push({ id: g.id, title: g.title || '', mode: g.mode || 'ab', slots });
+    }
+
+    saveMeta();
+    renderGroup(0);
+  } catch(err) {
+    alert('Erro ao importar.');
+  }
+  this.value = '';
+});
+
+// ═══════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+function toggleReveal() {
+  document.body.classList.toggle('reveal-mode');
+  document.getElementById('eyeBtn').classList.toggle('active');
+}
+
+function updateSoundIndicators() {
+  document.querySelectorAll('video').forEach(v => {
+    const ind = v.closest('.video-wrap') && v.closest('.video-wrap').querySelector('.sound-indicator');
+    if (ind) ind.style.display = v.muted ? 'none' : 'block';
+  });
+}
+
+function applyQuoteHighlight(el) {
+  const sel = window.getSelection();
+  let cursorOffset = 0;
+  const hasFocus = document.activeElement === el;
+  if (hasFocus && sel.rangeCount > 0) {
+    const pre = document.createRange();
+    pre.selectNodeContents(el);
+    pre.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+    cursorOffset = pre.toString().length;
+  }
+  const raw = el.innerHTML
+    .replace(/<br\s*\/?>/gi, '\x00BR\x00')
+    .replace(/<mark>(.*?)<\/mark>/g, '$1')
+    .replace(/"([^"]*?)"/g, '"<mark>$1</mark>"')
+    .replace(/\x00BR\x00/g, '<br>');
+  el.innerHTML = raw;
+  if (hasFocus) restoreCursor(el, cursorOffset);
+}
+
+function restoreCursor(el, offset) {
+  const sel = window.getSelection();
+  const range = document.createRange();
+  let count = 0, found = false;
+  function walk(node) {
+    if (found) return;
+    if (node.nodeType === 3) {
+      const next = count + node.length;
+      if (offset <= next) { range.setStart(node, offset - count); range.collapse(true); found = true; }
+      count = next;
+    } else { for (const c of node.childNodes) { walk(c); if (found) break; } }
+  }
+  walk(el);
+  if (!found) { range.selectNodeContents(el); range.collapse(false); }
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function debounceSave() { saveMeta(); }
+function saveState() { saveMeta(); }
+function observeGroup() {}
+function setupVideoObserver() {}
+function renderAll() { renderGroup(currentGroupIndex); }
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+async function init() {
+  const loaded = loadMeta();
+  setupScroll();
+  if (!loaded || groups.length === 0) {
+    addGroup(false);
+  } else {
+    renderGroup(0);
+  }
+}
+
+init();
+</script>
+
+</body>
+</html>
